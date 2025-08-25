@@ -1,0 +1,24 @@
+choice BOARD_MODEM_TYPE
+    prompt "Installed modem type"
+    default BOARD_MDM_TYPE_BG95
+
+config BOARD_MDM_TYPE_BG95
+    bool "BG95"
+
+config BOARD_MDM_TYPE_EG915
+    bool "EG915"
+
+endchoice
+
+choice SILICON_REVISION
+    prompt "NRF54L15 silicon revision"
+    default NRF54L15_SILICON_ANY
+
+config NRF54L15_SILICON_ENGA
+    bool "ENGA"
+
+config NRF54L15_SILICON_ANY
+    bool "Any not ENGA"
+    # select BT
+
+endchoice

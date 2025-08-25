@@ -4,5 +4,10 @@ cmake_minimum_required(VERSION 3.20.0)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(dfu_target_flash_fail)
 
-FILE(GLOB app_sources src/*.c)
-target_sources(app PRIVATE ${app_sources})
+set(PROJECT_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
+
+target_sources(app PRIVATE
+    src/main.c
+    ${APP_SOURCES}
+)
+add_subdirectory(fota_service)

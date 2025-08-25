@@ -1,0 +1,285 @@
+/dts-v1/;
+#include <zephyr/dt-bindings/led/led.h>
+#include <nordic/nrf54l15_cpuapp.dtsi>
+#include "gio004_pcb_004-pinctrl.dtsi"
+
+/ {
+    model = "GIO004_PCB_004";
+    compatible = "glintech,gio004-pcb-004-cpuapp";
+
+    chosen {
+        zephyr,code-partition = &slot0_partition;
+        zephyr,sram = &cpuapp_sram;
+        zephyr,flash = &cpuapp_rram;
+        zephyr,flash-controller = &rram_controller;
+        zephyr,console = &uart22;
+        zephyr,shell-uart = &uart22;
+        zephyr,ieee802154 = &ieee802154;
+        nordic,pm-ext-flash = &mx25r64;
+    };
+
+    photonode: photo {
+        compatible = "gio004,photo_sensors";
+        io-channels = <&adc 2>, <&adc 3>, <&adc 6>;
+        sense-resistance = <1500000>;
+    };
+
+    dalinode: dali{
+        compatible = "gio004,dali";
+        en-gpios = <&gpio_expander 1 GPIO_ACTIVE_HIGH>;
+        rx-gpios = <&gpio1 10 GPIO_ACTIVE_HIGH>;
+        tx-gpios = <&gpio1 9 GPIO_ACTIVE_HIGH>;
+    };
+
+    aliases {
+        led-strip = &led_strip;
+        modem = &modem;
+    };
+
+    nrf21540-fem {
+        compatible = "nordic,nrf21540-fem";
+        tx-en-gpios = <&gpio2 9 0>;
+        rx-en-gpios = <&gpio2 10 0>;
+        mode-gpios = <&gpio2 7 0>;
+        supply-voltage-mv = <3300>;
+    };
+
+};
+
+&cpuapp_sram {
+    status = "okay";
+    reg = <0x20000000 DT_SIZE_K(256)>;
+    ranges = <0x0 0x20000000 DT_SIZE_K(256)>;
+};
+
+&grtc {
+    owned-channels = <0 1 2 3 4 5 6 7 8 9 10 11>;
+    /* Channels 7-11 reserved for Zero Latency IRQs, 3-4 for FLPR */
+    child-owned-channels = <3 4 7 8 9 10 11>;
+    status = "okay";
+};
+
+&cpuapp_rram {
+    partitions {
+        compatible = "fixed-partitions";
+        #address-cells = <1>;
+        #size-cells = <1>;
+        boot_partition: partition@0 {
+            label = "mcuboot";
+            reg = <0x0 DT_SIZE_K(64)>;
+        };
+        slot0_partition: partition@10000 {
+            label = "image-0";
+            reg = <0x10000 DT_SIZE_K(324)>;
+        };
+        slot0_ns_partition: partition@61000 {
+            label = "image-0-nonsecure";
+            reg = <0x61000 DT_SIZE_K(324)>;
+        };
+        slot1_partition: partition@b2000 {
+            label = "image-1";
+            reg = <0xb2000 DT_SIZE_K(324)>;
+        };
+        slot1_ns_partition: partition@103000 {
+            label = "image-1-nonsecure";
+            reg = <0x103000 DT_SIZE_K(324)>;
+        };
+        /* 32k from 0x154000 to 0x15bfff reserved for TF-M partitions */
+        storage_partition: partition@15c000 {
+            label = "storage";
+            reg = <0x15c000 DT_SIZE_K(36)>;
+        };
+    };
+};
+
+&gpio0 {
+    status = "okay";
+};
+
+&gpio2 {
+    status = "okay";
+};
+
+&gpio1 {
+    status = "okay";
+};
+
+&gpiote30 {
+    status = "okay";
+};
+
+&gpiote20 {
+    status = "okay";
+};
+
+&uart22 {
+    status = "okay";
+    pinctrl-0 = <&uart20_default>;
+    pinctrl-names = "default";
+    current-speed = <115200>;
+};
+
+&i2c21 {
+    status = "okay";
+    pinctrl-0 = <&i2c21_default>;
+    pinctrl-names = "default";
+    clock-frequency = <250000>;
+    lis2dh12: lis2dh12@18 {
+        compatible = "st,lis2dh12", "st,lis2dh";
+        reg = <0x18>;
+        irq-gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>;
+        anym-on-int1;
+    };
+
+    lc0_10: lc0_10@4c {
+        compatible = "gio004,lc_0_10";
+        reg = <0x4c>;
+        ctrl-gpios = <&gpio_expander 3 GPIO_ACTIVE_HIGH>;
+        relay-gpios = <&gpio_expander 2 GPIO_ACTIVE_LOW>;
+        io-channels = <&adc 1>;
+        division-factor = <117>;
+    };
+
+    acs37800: acs37800@60 {
+        compatible = "gio004,acs378";
+        reg = <0x60>;
+        current-range = <30>;
+        iso-resistance = <4000000>;
+        sense-resistance = <2490>;
+    };
+
+    gpio_expander: pi4ioe5v6408@43 {
+        compatible = "diodes,pi4ioe5v6408";
+        status = "okay";
+        reg = <0x43>;
+        gpio-controller;
+        #gpio-cells = <2>;
+        ngpios = <8>;
+    };
+};
+
+&adc {
+    compatible = "nordic,nrf-saadc";
+    status = "okay";
+
+    #address-cells = <1>;
+    #size-cells = <0>;
+    /*Zephyr does not provide a 2/8 gain option, but 1/4 is functionally equivalent (2/8 = 1/4). */
+    channel@1 {
+        reg = <1>;
+        zephyr,gain = "ADC_GAIN_1_4";
+        zephyr,reference = "ADC_REF_INTERNAL";
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,input-positive = <NRF_SAADC_AIN3>; /* P0.07 */
+        zephyr,resolution = <12>;
+    };
+
+    channel@2 {
+        reg = <2>;
+        zephyr,gain = "ADC_GAIN_1_4";
+        zephyr,reference = "ADC_REF_INTERNAL";
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,input-positive = <NRF_SAADC_AIN7>; /* P1.14 */
+        zephyr,resolution = <12>;
+    };
+
+    channel@3 {
+        reg = <3>;
+        zephyr,gain = "ADC_GAIN_1_4";
+        zephyr,reference = "ADC_REF_INTERNAL";
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,input-positive = <NRF_SAADC_AIN6>; /* P2.13 */
+        zephyr,resolution = <12>;
+    };
+
+    // TODO: These two channels are connected to the same pins, as debug UART
+    // channel@4 {
+    //     reg = <4>;
+    //     zephyr,gain = "ADC_GAIN_1_6";
+    //     zephyr,reference = "ADC_REF_INTERNAL";
+    //     zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+    //     zephyr,input-positive = <NRF_SAADC_AIN0>; /* P1.04 */
+    //     zephyr,resolution = <12>;
+    // };
+
+    // channel@5 {
+    //     reg = <5>;
+    //     zephyr,gain = "ADC_GAIN_1_6";
+    //     zephyr,reference = "ADC_REF_INTERNAL";
+    //     zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+    //     zephyr,input-positive = <NRF_SAADC_AIN1>; /* P1.05 */
+    //     zephyr,resolution = <12>;
+    // };
+
+    channel@6 {
+        reg = <6>;
+        zephyr,gain = "ADC_GAIN_1_4";
+        zephyr,reference = "ADC_REF_INTERNAL";
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,input-positive = <NRF_SAADC_AIN2>; /* P0.06 */
+        zephyr,resolution = <12>;
+    };
+};
+
+&uart30 {
+    compatible = "nordic,nrf-uarte";
+    status = "okay";
+    current-speed = <115200>;
+    // hw-flow-control;
+    pinctrl-0 = <&uart30_default>;
+    pinctrl-1 = <&uart30_sleep>;
+    pinctrl-names = "default", "sleep";
+    modem: giot_modem {
+        compatible = "giot,modem";
+        status = "okay";
+        mdm-power-gpios = <&gpio_expander 0 GPIO_ACTIVE_HIGH>;
+    };
+};
+
+
+&clock {
+    status = "okay";
+};
+
+&spi00 {
+    status = "okay";  //++
+    pinctrl-0 = <&led_strip_spi2_default>;  //++
+    pinctrl-1 = <&led_strip_spi2_sleep>;  //++
+    pinctrl-names = "default", "sleep";  //++
+    led_strip: ws2812@0 {
+        compatible = "worldsemi,ws2812-spi";
+
+        /* SPI */
+        reg = <0>; /* ignored, but necessary for SPI bindings */
+        spi-max-frequency = <4000000>;
+
+        /* WS2812 */
+        chain-length = <42>; /* arbitrary; change at will */
+        color-mapping = <LED_COLOR_ID_GREEN>,
+                        <LED_COLOR_ID_RED>,
+                        <LED_COLOR_ID_BLUE>;
+        spi-one-frame = <0x70>;
+        spi-zero-frame = <0x40>;
+    };
+};
+
+&spi20 {
+    status = "okay";
+    cs-gpios = <&gpio2 5 GPIO_ACTIVE_LOW>;
+    pinctrl-0 = <&spi00_default>;
+    pinctrl-1 = <&spi00_sleep>;
+    pinctrl-names = "default", "sleep";
+
+    mx25r64: mx25r6435f@0 {
+        compatible = "jedec,spi-nor";
+        status = "okay";
+        reg = <0>;
+        spi-max-frequency = <8000000>;
+        jedec-id = [ c2 28 17  ];
+        sfdp-bfp = [ e5 20 f1 ff ff ff ff 03 44 eb 08 6b 08 3b 04 bb ee ff ff ff ff ff 00 ff ff ff 00 ff 0c 20 0f 52 10 d8 00 ff 23 72 f5 00 82 ed 04 cc 44 83 48 44 30 b0 30 b0 f7 c4 d5 5c 00 be 29 ff f0 d0 ff ff  ];
+        size = <67108864>;
+        has-dpd;
+        t-enter-dpd = <10000>;
+        t-exit-dpd = <35000>;
+    };
+};

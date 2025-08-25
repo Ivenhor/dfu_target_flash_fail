@@ -1,0 +1,5 @@
+// This overlay disables internal load capasitord for the 32M oscillator
+
+&hfxo {
+    load-capacitors = "external";
+};
